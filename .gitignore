@@ -1,0 +1,7 @@
+node_modules/
+test-results/
+.pytest_cache/
+__pycache__/
+out/
+target/
+.idea/

@@ -1,0 +1,6 @@
+{
+  "name": "e2e-js-tests",
+  "private": true,
+  "scripts": { "test": "vitest run --reporter=junit --outputFile=test-results/vitest.xml" },
+  "devDependencies": { "vitest": "^2.1.0" }
+}

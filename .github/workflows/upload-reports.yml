@@ -1,0 +1,86 @@
+name: upload-reports
+on:
+  workflow_dispatch:
+  push:
+# Each job runs real tests (with intentional failures/skips), then uploads the report with the
+# upload action. The artifact is named test-artifacts-<job>-<run_id>-<attempt>, which is what
+# mothership's GithubActionsService ingests.
+jobs:
+  go-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.21' }
+      - name: Run tests
+        working-directory: go-tests
+        continue-on-error: true
+        run: |
+          go install github.com/jstemmer/go-junit-report/v2@latest
+          mkdir -p test-results
+          go test -v ./... 2>&1 | "$(go env GOPATH)/bin/go-junit-report" -set-exit-code > test-results/go.xml
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        with:
+          files: go-tests/test-results/**
+
+  vitest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Run tests
+        working-directory: js-tests
+        continue-on-error: true
+        run: |
+          npm install
+          npm test
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        with:
+          files: js-tests/test-results/**
+
+  rspec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '3.3', bundler-cache: true, working-directory: ruby-tests }
+      - name: Run tests
+        working-directory: ruby-tests
+        continue-on-error: true
+        run: bundle exec rspec --format RspecJunitFormatter --out test-results/rspec.xml
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        with:
+          files: ruby-tests/test-results/**
+
+  behave:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Run tests
+        working-directory: behave-tests
+        continue-on-error: true
+        run: |
+          pip install behave
+          behave --junit --junit-directory test-results
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        with:
+          files: behave-tests/test-results/**
+
+  playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Run tests
+        working-directory: playwright-tests
+        continue-on-error: true
+        run: |
+          npm install
+          npx playwright test
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        with:
+          files: playwright-tests/test-results/**
