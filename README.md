@@ -12,3 +12,13 @@ one skip each) and uploads the report via `smart-tests-results-upload-action`.
 | rspec | rspec + rspec_junit_formatter | `rspec` |
 | behave | behave `--junit` | `behave` (feature file from suite name) |
 | playwright | playwright JUnit + JSON reporters | `playwright` (XML wins over JSON) |
+
+## Setup for the subset step
+
+Each job first runs `smart-tests subset <profile> --from-github-actions --observation`. That creates
+the test session with `cli_profile` stamped, so the webhook's inline ingest parses the artifact with
+the explicit profile instead of sniffing. Requires:
+
+- repo secret `SMART_TESTS_TOKEN` (workspace API token for the workspace the repo is linked to)
+- optional repo variable `SMART_TESTS_BASE_URL` to target a dev/staging intake
+- the repo linked to that workspace in the Smart Tests UI

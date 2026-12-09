@@ -5,6 +5,11 @@ on:
 # Each job runs real tests (with intentional failures/skips), then uploads the report with the
 # upload action. The artifact is named test-artifacts-<job>-<run_id>-<attempt>, which is what
 # mothership's GithubActionsService ingests.
+env:
+  SMART_TESTS_TOKEN: ${{ secrets.SMART_TESTS_TOKEN }}
+  # Optional: point the CLI at a non-production intake (e.g. a tunnel to a dev mothership).
+  SMART_TESTS_BASE_URL: ${{ vars.SMART_TESTS_BASE_URL }}
+
 jobs:
   go-test:
     runs-on: ubuntu-latest
@@ -12,6 +17,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version: '1.21' }
+      - uses: astral-sh/setup-uv@v4
+      - name: Subset (stamps the session's cli_profile)
+        working-directory: go-tests
+        run: |
+          uv tool install 'smart-tests-cli~=2.0'
+          go test -list . ./... | smart-tests subset --from-github-actions go-test --observation > subset.txt
       - name: Run tests
         working-directory: go-tests
         continue-on-error: true
@@ -29,6 +40,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
+      - uses: astral-sh/setup-uv@v4
+      - name: Subset (stamps the session's cli_profile)
+        working-directory: js-tests
+        run: |
+          uv tool install 'smart-tests-cli~=2.0'
+          find test -name '*.test.js' | smart-tests subset --from-github-actions vitest --observation > subset.txt
       - name: Run tests
         working-directory: js-tests
         continue-on-error: true
@@ -45,6 +62,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: '3.3', bundler-cache: true, working-directory: ruby-tests }
+      - uses: astral-sh/setup-uv@v4
+      - name: Subset (stamps the session's cli_profile)
+        working-directory: ruby-tests
+        run: |
+          uv tool install 'smart-tests-cli~=2.0'
+          smart-tests subset --from-github-actions rspec --observation spec/calc_spec.rb > subset.txt
       - name: Run tests
         working-directory: ruby-tests
         continue-on-error: true
@@ -57,14 +80,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
+      - uses: astral-sh/setup-uv@v4
+      - name: Subset (stamps the session's cli_profile)
+        working-directory: behave-tests
+        run: |
+          uv tool install 'smart-tests-cli~=2.0'
+          find features -name '*.feature' | smart-tests subset --from-github-actions behave --observation > subset.txt
       - name: Run tests
         working-directory: behave-tests
         continue-on-error: true
         run: |
-          pip install behave
-          behave --junit --junit-directory test-results
+          uvx behave --junit --junit-directory test-results
       - uses: cloudbees-oss/smart-tests-results-upload-action@v1
         with:
           files: behave-tests/test-results/**
@@ -75,6 +101,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
+      - uses: astral-sh/setup-uv@v4
+      - name: Subset (stamps the session's cli_profile)
+        working-directory: playwright-tests
+        run: |
+          uv tool install 'smart-tests-cli~=2.0'
+          find tests -name '*.spec.js' | smart-tests subset --from-github-actions playwright --observation > subset.txt
       - name: Run tests
         working-directory: playwright-tests
         continue-on-error: true
