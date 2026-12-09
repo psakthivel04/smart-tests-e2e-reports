@@ -5,3 +5,4 @@ describe('sum', () => {
   it('fails on purpose', () => expect(1 + 2).toBe(4));
   it.skip('is skipped', () => {});
 });
+
