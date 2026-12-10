@@ -1,0 +1,108 @@
+name: no-profile
+# Same tests and reports as upload-reports.yml, but with NO `smart-tests subset` step, so no
+# cli_profile is ever stamped. This is the upload-only path: the workflow_run webhook sends the run
+# to GithubAppAttemptIngestService with Options(cliProfile = null), and mothership must infer each
+# report's tool from the report content.
+#
+# Manual trigger only, so a push does not create extra sessions alongside upload-reports.
+on:
+  workflow_dispatch:
+
+jobs:
+  go-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.21' }
+      - name: Run tests
+        working-directory: go-tests
+        continue-on-error: true
+        run: |
+          go install github.com/jstemmer/go-junit-report/v2@latest
+          mkdir -p test-results
+          go test -v ./... 2>&1 | "$(go env GOPATH)/bin/go-junit-report" -set-exit-code > test-results/go.xml
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: go-tests/test-results/**
+
+  vitest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Run tests
+        working-directory: js-tests
+        continue-on-error: true
+        run: |
+          npm install
+          npm test
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: js-tests/test-results/**
+
+  rspec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '3.3', bundler-cache: true, working-directory: ruby-tests }
+      - name: Run tests
+        working-directory: ruby-tests
+        continue-on-error: true
+        run: bundle exec rspec --format RspecJunitFormatter --out test-results/rspec.xml
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: ruby-tests/test-results/**
+
+  # The report is written under rspec's own default name, outside test-results/. Before content
+  # inference that name was not recognised as a report at all, so the run was not ingested.
+  rspec-default-name:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '3.3', bundler-cache: true, working-directory: ruby-tests }
+      - name: Run tests
+        working-directory: ruby-tests
+        continue-on-error: true
+        run: bundle exec rspec --format RspecJunitFormatter --out rspec.xml
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: ruby-tests/rspec.xml
+
+  behave:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Run tests
+        working-directory: behave-tests
+        continue-on-error: true
+        run: uvx behave --junit --junit-directory test-results
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: behave-tests/test-results/**
+
+  playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Run tests
+        working-directory: playwright-tests
+        continue-on-error: true
+        run: |
+          npm install
+          npx playwright test
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: playwright-tests/test-results/**
