@@ -7,3 +7,5 @@ target/
 .idea/
 filter.txt
 subset.txt
+test/reports/
+output/

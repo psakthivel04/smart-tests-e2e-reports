@@ -1,0 +1,136 @@
+name: upload-reports
+on:
+  workflow_dispatch:
+  push:
+# Each job runs real tests (with intentional failures/skips), then uploads the report with the
+# upload action. The artifact is named test-artifacts-<job>-<run_id>-<attempt>, which is what
+# mothership's GithubActionsService ingests.
+env:
+  # Workspace token for cloudbees/urr, which is the workspace this repo is linked to in the LOCAL
+  # mothership database. Inlined the way smart-tests-demo does it; this repo is private.
+  # Note: this token is only valid against the local instance, not production.
+  SMART_TESTS_TOKEN: "v1:cloudbees/urr:0f02ece936044e0682a337e35857bcc4"
+  # Optional: point the CLI at a non-production intake (e.g. a tunnel to a dev mothership).
+  SMART_TESTS_BASE_URL: ${{ vars.SMART_TESTS_BASE_URL }}
+
+jobs:
+  go-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.21' }
+      - uses: astral-sh/setup-uv@v4
+      - name: Subset (stamps the session's cli_profile)
+        working-directory: go-tests
+        run: |
+          : "${SMART_TESTS_TOKEN:?is empty. Set the SMART_TESTS_TOKEN repo secret (format v1:<org>/<workspace>:<token>); subset --from-github-actions needs it to resolve the org/workspace}"
+          uv tool install 'smart-tests-cli~=2.0'
+          go test -list . ./... | smart-tests subset --from-github-actions --target 80% go-test > filter.txt
+          cat filter.txt
+      - name: Run tests
+        working-directory: go-tests
+        continue-on-error: true
+        run: |
+          go install github.com/jstemmer/go-junit-report/v2@latest
+          mkdir -p test-results
+          go test -v -run "$(cat filter.txt)" ./... 2>&1 | "$(go env GOPATH)/bin/go-junit-report" -set-exit-code > test-results/go.xml
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: go-tests/test-results/**
+
+  vitest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: astral-sh/setup-uv@v4
+      - name: Subset (stamps the session's cli_profile)
+        working-directory: js-tests
+        run: |
+          : "${SMART_TESTS_TOKEN:?is empty. Set the SMART_TESTS_TOKEN repo secret (format v1:<org>/<workspace>:<token>); subset --from-github-actions needs it to resolve the org/workspace}"
+          uv tool install 'smart-tests-cli~=2.0'
+          find test -name '*.test.js' | smart-tests subset --from-github-actions --target 80% vitest > filter.txt
+          cat filter.txt
+      - name: Run tests
+        working-directory: js-tests
+        continue-on-error: true
+        run: |
+          npm install
+          npm test -- $(cat filter.txt)
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: js-tests/test-results/**
+
+  rspec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '3.3', bundler-cache: true, working-directory: ruby-tests }
+      - uses: astral-sh/setup-uv@v4
+      - name: Subset (stamps the session's cli_profile)
+        working-directory: ruby-tests
+        run: |
+          : "${SMART_TESTS_TOKEN:?is empty. Set the SMART_TESTS_TOKEN repo secret (format v1:<org>/<workspace>:<token>); subset --from-github-actions needs it to resolve the org/workspace}"
+          uv tool install 'smart-tests-cli~=2.0'
+          smart-tests subset --from-github-actions --target 80% rspec spec/calc_spec.rb > filter.txt
+          cat filter.txt
+      - name: Run tests
+        working-directory: ruby-tests
+        continue-on-error: true
+        run: bundle exec rspec $(cat filter.txt) --format RspecJunitFormatter --out test-results/rspec.xml
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: ruby-tests/test-results/**
+
+  behave:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Subset (stamps the session's cli_profile)
+        working-directory: behave-tests
+        run: |
+          : "${SMART_TESTS_TOKEN:?is empty. Set the SMART_TESTS_TOKEN repo secret (format v1:<org>/<workspace>:<token>); subset --from-github-actions needs it to resolve the org/workspace}"
+          uv tool install 'smart-tests-cli~=2.0'
+          find features -name '*.feature' | smart-tests subset --from-github-actions --target 80% behave > filter.txt
+          cat filter.txt
+      - name: Run tests
+        working-directory: behave-tests
+        continue-on-error: true
+        run: |
+          uvx behave --junit --junit-directory test-results -i "$(cat filter.txt)"
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: behave-tests/test-results/**
+
+  playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: astral-sh/setup-uv@v4
+      - name: Subset (stamps the session's cli_profile)
+        working-directory: playwright-tests
+        run: |
+          : "${SMART_TESTS_TOKEN:?is empty. Set the SMART_TESTS_TOKEN repo secret (format v1:<org>/<workspace>:<token>); subset --from-github-actions needs it to resolve the org/workspace}"
+          uv tool install 'smart-tests-cli~=2.0'
+          find tests -name '*.spec.js' | smart-tests subset --from-github-actions --target 80% playwright > filter.txt
+          cat filter.txt
+      - name: Run tests
+        working-directory: playwright-tests
+        continue-on-error: true
+        run: |
+          npm install
+          npx playwright test $(cat filter.txt)
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: playwright-tests/test-results/**

@@ -106,3 +106,87 @@ jobs:
         if: always()
         with:
           files: playwright-tests/test-results/**
+
+  prove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install TAP::Formatter::JUnit
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libtap-formatter-junit-perl
+      - name: Run tests
+        working-directory: prove-tests
+        continue-on-error: true
+        # TAP::Formatter::JUnit writes the JUnit XML to stdout.
+        run: |
+          mkdir -p test-results
+          prove --formatter TAP::Formatter::JUnit t > test-results/prove.xml
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: prove-tests/test-results/**
+
+  minitest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '3.3', bundler-cache: true, working-directory: minitest-tests }
+      - name: Run tests
+        working-directory: minitest-tests
+        continue-on-error: true
+        # minitest-ci writes test/reports/TEST-<TestClass>.xml.
+        run: bundle exec ruby -Itest test/calc_test.rb
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: minitest-tests/test/reports/**
+
+  cucumber:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with: { ruby-version: '3.3', bundler-cache: true, working-directory: cucumber-tests }
+      - name: Run tests
+        working-directory: cucumber-tests
+        continue-on-error: true
+        # The junit formatter writes one TEST-features-<feature path>.xml per feature file.
+        run: bundle exec cucumber --format progress --format junit --out test-results
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: cucumber-tests/test-results/**
+
+  cypress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Run tests
+        working-directory: cypress-tests
+        continue-on-error: true
+        run: |
+          npm install
+          npm test
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: cypress-tests/test-results/**
+
+  codeceptjs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Run tests
+        working-directory: codeceptjs-tests
+        continue-on-error: true
+        run: |
+          npm install
+          npm test
+      - uses: cloudbees-oss/smart-tests-results-upload-action@v1
+        if: always()
+        with:
+          files: codeceptjs-tests/test-results/**

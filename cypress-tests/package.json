@@ -1,0 +1,8 @@
+{
+  "name": "e2e-cypress-tests",
+  "private": true,
+  "scripts": {
+    "test": "cypress run --reporter junit --reporter-options mochaFile=test-results/cypress-[hash].xml"
+  },
+  "devDependencies": { "cypress": "^13.15.0" }
+}
