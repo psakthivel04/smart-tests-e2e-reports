@@ -22,14 +22,15 @@ jobs:
         working-directory: go-tests
         run: |
           uv tool install 'smart-tests-cli~=2.0'
-          go test -list . ./... | smart-tests subset --from-github-actions go-test --observation > subset.txt
+          go test -list . ./... | smart-tests subset --from-github-actions --target 80% go-test > filter.txt
+          cat filter.txt
       - name: Run tests
         working-directory: go-tests
         continue-on-error: true
         run: |
           go install github.com/jstemmer/go-junit-report/v2@latest
           mkdir -p test-results
-          go test -v ./... 2>&1 | "$(go env GOPATH)/bin/go-junit-report" -set-exit-code > test-results/go.xml
+          go test -v -run "$(cat filter.txt)" ./... 2>&1 | "$(go env GOPATH)/bin/go-junit-report" -set-exit-code > test-results/go.xml
       - uses: cloudbees-oss/smart-tests-results-upload-action@v1
         with:
           files: go-tests/test-results/**
@@ -45,13 +46,14 @@ jobs:
         working-directory: js-tests
         run: |
           uv tool install 'smart-tests-cli~=2.0'
-          find test -name '*.test.js' | smart-tests subset --from-github-actions vitest --observation > subset.txt
+          find test -name '*.test.js' | smart-tests subset --from-github-actions --target 80% vitest > filter.txt
+          cat filter.txt
       - name: Run tests
         working-directory: js-tests
         continue-on-error: true
         run: |
           npm install
-          npm test
+          npm test -- $(cat filter.txt)
       - uses: cloudbees-oss/smart-tests-results-upload-action@v1
         with:
           files: js-tests/test-results/**
@@ -67,11 +69,12 @@ jobs:
         working-directory: ruby-tests
         run: |
           uv tool install 'smart-tests-cli~=2.0'
-          smart-tests subset --from-github-actions rspec --observation spec/calc_spec.rb > subset.txt
+          smart-tests subset --from-github-actions --target 80% rspec spec/calc_spec.rb > filter.txt
+          cat filter.txt
       - name: Run tests
         working-directory: ruby-tests
         continue-on-error: true
-        run: bundle exec rspec --format RspecJunitFormatter --out test-results/rspec.xml
+        run: bundle exec rspec $(cat filter.txt) --format RspecJunitFormatter --out test-results/rspec.xml
       - uses: cloudbees-oss/smart-tests-results-upload-action@v1
         with:
           files: ruby-tests/test-results/**
@@ -85,12 +88,13 @@ jobs:
         working-directory: behave-tests
         run: |
           uv tool install 'smart-tests-cli~=2.0'
-          find features -name '*.feature' | smart-tests subset --from-github-actions behave --observation > subset.txt
+          find features -name '*.feature' | smart-tests subset --from-github-actions --target 80% behave > filter.txt
+          cat filter.txt
       - name: Run tests
         working-directory: behave-tests
         continue-on-error: true
         run: |
-          uvx behave --junit --junit-directory test-results
+          uvx behave --junit --junit-directory test-results -i "$(cat filter.txt)"
       - uses: cloudbees-oss/smart-tests-results-upload-action@v1
         with:
           files: behave-tests/test-results/**
@@ -106,13 +110,14 @@ jobs:
         working-directory: playwright-tests
         run: |
           uv tool install 'smart-tests-cli~=2.0'
-          find tests -name '*.spec.js' | smart-tests subset --from-github-actions playwright --observation > subset.txt
+          find tests -name '*.spec.js' | smart-tests subset --from-github-actions --target 80% playwright > filter.txt
+          cat filter.txt
       - name: Run tests
         working-directory: playwright-tests
         continue-on-error: true
         run: |
           npm install
-          npx playwright test
+          npx playwright test $(cat filter.txt)
       - uses: cloudbees-oss/smart-tests-results-upload-action@v1
         with:
           files: playwright-tests/test-results/**

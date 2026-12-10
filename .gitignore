@@ -5,3 +5,5 @@ __pycache__/
 out/
 target/
 .idea/
+filter.txt
+subset.txt
