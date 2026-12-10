@@ -24,10 +24,11 @@ smart-tests subset --from-github-actions --target 80% <profile> [tests...] > fil
 That creates the test session with `cli_profile` stamped, so the webhook's inline ingest parses the
 artifact with the explicit profile instead of sniffing.
 
-Note the flag order: `--from-github-actions` and `--target` belong to `subset`, so they must come
-*before* the profile name. Putting them after it fails with
-`No such option '--target' for '<profile>' command`. There is no `--observation` option on `subset`
-(it only exists on `record session`).
+Flag order does not matter: `--from-github-actions` and `--target` are accepted both before and
+after the profile name (`smart-tests subset <profile> --help` lists both). The Jenkins POC puts them
+before, `smart-tests-demo` puts `--target` after. What does *not* exist is `--observation` on
+`subset` — it is only an option of `record session`, which is why
+`No such option '--observation' for 'playwright' command` was the original failure.
 
 Each job then runs only the tests in `filter.txt`, following the same shape as the Jenkins POC
 (`smart-tests-jenkins-poc/Jenkinsfile`), which does:
@@ -58,6 +59,13 @@ and skip still reach the report.
 
 Requires:
 
-- repo secret `SMART_TESTS_TOKEN` (workspace API token for the workspace the repo is linked to)
+- `SMART_TESTS_TOKEN`. It is currently inlined in the workflow as `v1:cloudbees/urr:...`, the way
+  `smart-tests-demo/.github/workflows/ci.yml` does it. This repo is private; if it is ever made
+  public, move the token to a repo secret and rotate it.
+- **this repo linked to the `cloudbees/urr` workspace** in the Smart Tests UI. The token only
+  decides where sessions are created; the GitHub App ingest matches the artifact to a workspace
+  through the repo link, so without it the reports are uploaded but never ingested.
 - optional repo variable `SMART_TESTS_BASE_URL` to target a dev/staging intake
-- the repo linked to that workspace in the Smart Tests UI
+
+The upload steps use `if: always()` (as the demo does) so the report is still uploaded when the
+intentional test failure makes the test step fail.
