@@ -59,14 +59,14 @@ and skip still reach the report.
 
 Requires:
 
-- `SMART_TESTS_TOKEN`. Inlined in the workflow as
-  `v1:launchableinc/githubapp-install-demo:...`, the same token and style as
-  `smart-tests-demo/.github/workflows/ci.yml`. This repo is private; if it is ever made public,
-  move the token to a repo secret and rotate it.
-- **this repo linked to the `launchableinc/githubapp-install-demo` workspace** in whichever
-  environment you are targeting. The token only decides where sessions are created; the GitHub App
-  ingest matches the artifact to a workspace through the repo link, so without it the reports are
-  uploaded but never ingested.
+- `SMART_TESTS_TOKEN`. Inlined in the workflow as `v1:cloudbees/urr:...`, in the style of
+  `smart-tests-demo/.github/workflows/ci.yml`. This token is valid **against the local mothership
+  only** — it 401s against production. This repo is private; if it is ever made public, move the
+  token to a repo secret and rotate it.
+- **this repo linked to the `cloudbees/urr` workspace** in the environment you target. In the local
+  database this row already exists (`github_app_repository_workspace_relations`, installation
+  `164011437`, `is_linked` and `is_pts_target` both true). The token only decides where sessions are
+  created; ingest matches the artifact to a workspace through the repo link.
 - repo variable `SMART_TESTS_BASE_URL` when targeting anything other than production, e.g. a public
   tunnel to a locally running mothership. It is already wired into the workflow env, so no workflow
   change is needed to retarget.
@@ -76,12 +76,14 @@ Requires:
 The new report parsers only exist in a mothership build, so validating them means pointing this repo
 at an instance running that build:
 
-1. Expose the local intake publicly (GitHub-hosted runners cannot reach `localhost`; a self-hosted
-   runner is the alternative).
-2. Set the repo variable `SMART_TESTS_BASE_URL` to that URL.
-3. The token above must also be valid in *that* instance's database, and the repo must be linked to
-   the workspace there. A production token does not authenticate against a local instance unless its
-   database is a clone of production.
+1. Expose the local intake publicly (GitHub-hosted runners cannot reach `localhost`). Currently
+   `ngrok http 8090`.
+2. Set the repo variable `SMART_TESTS_BASE_URL` to the ngrok URL. **Re-set it whenever ngrok
+   restarts**, since a free ngrok URL changes each time.
+3. Ingest is webhook-driven: `GithubActionsWebhookController` receives `workflow_run` at
+   `POST /intake/github_app_events`, then downloads the artifact from GitHub with an App
+   installation token. So the GitHub App's **webhook URL must also point at the tunnel** — the
+   `SMART_TESTS_BASE_URL` variable only redirects the CLI's subset call.
 
 The upload steps use `if: always()` (as the demo does) so the report is still uploaded when the
 intentional test failure makes the test step fail.

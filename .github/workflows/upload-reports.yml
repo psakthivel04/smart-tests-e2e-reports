@@ -6,9 +6,10 @@ on:
 # upload action. The artifact is named test-artifacts-<job>-<run_id>-<attempt>, which is what
 # mothership's GithubActionsService ingests.
 env:
-  # Workspace token (org/workspace is encoded in it). Inlined the way smart-tests-demo does it;
-  # this repo is private. Swap to ${{ secrets.SMART_TESTS_TOKEN }} if it is ever made public.
-  SMART_TESTS_TOKEN: "v1:launchableinc/githubapp-install-demo:73ce9454787d4d639c8c7ba7a9add7d5"
+  # Workspace token for cloudbees/urr, which is the workspace this repo is linked to in the LOCAL
+  # mothership database. Inlined the way smart-tests-demo does it; this repo is private.
+  # Note: this token is only valid against the local instance, not production.
+  SMART_TESTS_TOKEN: "v1:cloudbees/urr:0f02ece936044e0682a337e35857bcc4"
   # Optional: point the CLI at a non-production intake (e.g. a tunnel to a dev mothership).
   SMART_TESTS_BASE_URL: ${{ vars.SMART_TESTS_BASE_URL }}
 
